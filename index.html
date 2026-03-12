@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>復活節尋蛋 - 專業客製化版 (隨機顏色+輕音樂)</title>
+    <style>
+        /* --- 全域設定 --- */
+        :root {
+            var(--scale-factor): 1; 
+            var(--anim-speed): 0.5s;
+            var(--pursuit-speed): 12s;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            height: 100vh; width: 100vw;
+            overflow: hidden;
+            font-family: "微軟正黑體", sans-serif;
+            background-color: #333; 
+        }
+
+        /* =========================================
+           1. 設定選單 (Start Menu) 
+           ========================================= */
+        #menu-screen {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: #FFF3E0; 
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 9999;
+        }
+
+        h1 { color: #E65100; font-size: 2.5rem; margin-bottom: 20px; text-shadow: 1px 1px 3px rgba(0,0,0,0.1); }
+
+        .option-group { margin-bottom: 20px; text-align: center; }
+        .option-title { font-size: 1.2rem; color: #555; margin-bottom: 10px; font-weight: bold; }
+
+        .btn-group { display: flex; gap: 15px; justify-content: center; }
+
+        .btn-option {
+            padding: 10px 20px; font-size: 1.1rem;
+            border: 2px solid #aaa; background-color: #fff;
+            cursor: pointer; border-radius: 8px; transition: all 0.2s;
+        }
+
+        .btn-option.selected {
+            background-color: #4CAF50; color: white;
+            border-color: #2E7D32; transform: scale(1.05);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .time-input-container { display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .time-input {
+            padding: 8px; font-size: 1.2rem; width: 90px; text-align: center;
+            border: 2px solid #aaa; border-radius: 8px;
+        }
+        .time-input:focus { outline: none; border-color: #4CAF50; }
+        .time-label { font-size: 1.2rem; color: #333; font-weight: bold; }
+
+        #start-btn {
+            padding: 15px 50px; font-size: 1.8rem;
+            background-color: #FF9800; color: white;
+            border: none; border-radius: 50px; cursor: pointer;
+            margin-top: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); font-weight: bold;
+        }
+        #start-btn:hover { background-color: #F57C00; transform: scale(1.05); }
+
+        /* =========================================
+           2. 遊戲主畫面 (Game Screen)
+           ========================================= */
+        #game-screen { display: none; width: 100%; height: 100%; position: relative; }
+
+        .bg-grass { background-color: #4CAF50; background-image: url('grass.jpg'); background-size: cover; background-position: center; }
+        .bg-black { background-color: #000000; background-image: none; }
+
+        #back-btn {
+            position: absolute; top: 20px; left: 20px;
+            padding: 10px 20px; font-size: 1.2rem;
+            background-color: rgba(255, 255, 255, 0.8); color: #333;
+            border: 2px solid #666; border-radius: 10px;
+            cursor: pointer; z-index: 100; font-weight: bold;
+            transition: all 0.2s; box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        #back-btn:hover { background-color: #fff; transform: scale(1.05); }
+
+        #ready-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); 
+            display: flex; justify-content: center; align-items: center;
+            z-index: 9000; 
+        }
+
+        #in-game-start-btn {
+            display: none; 
+            padding: 20px 60px; font-size: 3rem;
+            background-color: #4CAF50; color: white;
+            border: 4px solid #FFF; border-radius: 50px;
+            cursor: pointer; box-shadow: 0 0 30px rgba(0,0,0,0.5);
+            font-weight: bold; transition: transform 0.2s;
+            animation: popIn 0.3s ease-out forwards;
+        }
+        #in-game-start-btn:hover { transform: scale(1.1); background-color: #45a049; }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* 復活蛋容器 */
+        .egg-wrapper { position: absolute; cursor: pointer; }
+        .egg-wrapper:hover { animation: shake 0.5s infinite; }
+        .egg-wrapper.locked:hover { animation: none; }
+
+        @keyframes shake {
+            0% { transform: rotate(0deg) scale(1.05); }
+            25% { transform: rotate(5deg) scale(1.05); }
+            50% { transform: rotate(0deg) scale(1.05); }
+            75% { transform: rotate(-5deg) scale(1.05); }
+            100% { transform: rotate(0deg) scale(1.05); }
+        }
+
+        #egg-1 { 
+            top: 10%; left: 10%; 
+            width: calc(160px * var(--scale-factor)); height: calc(240px * var(--scale-factor)); 
+        }
+        
+        #egg-2-track {
+            position: absolute; top: 50%; left: 50%; z-index: 5;
+            transition: top 0.6s ease-out, left 0.6s ease-out; 
+        }
+        #egg-2 { 
+            top: 0; left: 0; 
+            width: calc(240px * var(--scale-factor)); height: calc(350px * var(--scale-factor)); 
+            margin-left: calc(-120px * var(--scale-factor)); margin-top: calc(-175px * var(--scale-factor)); 
+        }
+
+        #egg-3 { 
+            top: 30%; right: 10%; 
+            width: calc(130px * var(--scale-factor)); height: calc(190px * var(--scale-factor)); 
+        }
+
+        /* 蛋殼構造 (移除了寫死的顏色，改由JS控制) */
+        .egg {
+            position: absolute; left: 0; width: 100%; z-index: 2;
+            transition: all var(--anim-speed) ease-in-out; pointer-events: none;
+        }
+        .egg-top {
+            top: 0; height: 55%; background-color: #FFCCBC; /* 預設顏色，會被覆蓋 */
+            border-radius: 50% 50% 0 0 / 80% 80% 0 0; border-bottom: 4px solid rgba(0,0,0,0.15); transform-origin: bottom right;
+        }
+        .egg-bottom {
+            bottom: 0; height: 45%; background-color: #FFCCBC; /* 預設顏色，會被覆蓋 */
+            border-radius: 0 0 50% 50% / 0 0 80% 80%;
+        }
+        .egg-inner-shadow {
+            position: absolute; top: 50%; left: 10%; width: 80%; height: 40%;
+            background: #444; border-radius: 50%; z-index: 1; opacity: 0; pointer-events: none;
+        }
+        .pattern { position: absolute; width: 100%; height: 20px; background: rgba(255,255,255,0.4); top: 60%; }
+
+        .egg-wrapper.open .egg-top { transform: rotate(-130deg) !important; }
+        .egg-wrapper.open .egg-inner-shadow { opacity: 1; }
+        .egg-wrapper.open { animation: none !important; transform: scale(1) !important; }
+
+        /* 中央小雞 */
+        #central-chick-overlay {
+            position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0); 
+            max-width: 80vw; max-height: 80vh; z-index: 10000;
+            pointer-events: none; opacity: 0;
+            transition: all var(--anim-speed) cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #central-chick-overlay.active { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        #central-chick-overlay img {
+            width: 100%; height: 100%; object-fit: contain; border-radius: 20px;
+            box-shadow: 0 0 60px rgba(255, 255, 255, 1); border: 8px solid white; background-color: #fff;
+        }
+
+        /* 追視移動動畫 */
+        @keyframes pursuit-movement {
+            0%   { top: 50%; left: 50%; }
+            20%  { top: 25%; left: 75%; }
+            40%  { top: 75%; left: 80%; }
+            60%  { top: 80%; left: 25%; }
+            80%  { top: 30%; left: 20%; }
+            100% { top: 50%; left: 50%; }
+        }
+        .moving-track {
+            animation: pursuit-movement var(--pursuit-speed) linear infinite;
+        }
+
+        .instruction {
+            position: absolute;
+            top: 25px; 
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2.2rem;
+            color: #FFF;
+            text-shadow: 2px 2px 5px #000;
+            background: rgba(0,0,0,0.6);
+            padding: 10px 40px;
+            border-radius: 50px;
+            pointer-events: none;
+            z-index: 9500; 
+            white-space: nowrap;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="menu-screen">
+        <h1>眼動儀遊戲進階設定</h1>
+        
+        <div class="option-group">
+            <div class="option-title">1. 選擇遊戲模式</div>
+            <div class="btn-group">
+                <button class="btn-option selected" onclick="selectMode('game1', this)">遊戲一 (定點尋蛋)</button>
+                <button class="btn-option" onclick="selectMode('game2', this)">遊戲二 (動態追視)</button>
+            </div>
+        </div>
+
+        <div class="option-group">
+            <div class="option-title">2. 背景選擇</div>
+            <div class="btn-group">
+                <button class="btn-option selected" onclick="selectBg('grass', this)">草地 (圖片)</button>
+                <button class="btn-option" onclick="selectBg('black', this)">黑色 (高對比)</button>
+            </div>
+        </div>
+
+        <div class="option-group">
+            <div class="option-title">3. 蛋的大小 (因應視覺/動作能力)</div>
+            <div class="btn-group">
+                <button class="btn-option" onclick="selectSize('small', this)">較小</button>
+                <button class="btn-option selected" onclick="selectSize('normal', this)">正常</button>
+                <button class="btn-option" onclick="selectSize('large', this)">較大</button>
+            </div>
+        </div>
+
+        <div class="option-group">
+            <div class="option-title">4. 遊戲節奏/動畫速度</div>
+            <div class="btn-group">
+                <button class="btn-option" onclick="selectSpeed('slow', this)">緩慢</button>
+                <button class="btn-option selected" onclick="selectSpeed('normal', this)">正常</button>
+                <button class="btn-option" onclick="selectSpeed('fast', this)">快速</button>
+            </div>
+        </div>
+
+        <div class="option-group">
+            <div class="option-title">5. 注視時間 (請輸入秒數)</div>
+            <div class="time-input-container">
+                <input type="number" id="dwell-time-input" class="time-input" value="2" min="0.5" step="0.5">
+                <span class="time-label">秒</span>
+            </div>
+        </div>
+
+        <button id="start-btn" onclick="startGame()">進入遊戲畫面</button>
+    </div>
+
+    <div id="game-screen" class="bg-grass">
+        <button id="back-btn" onclick="backToMenu()">⚙️ 返回設定</button>
+
+        <div id="ready-overlay">
+            <button id="in-game-start-btn" onclick="beginGameplay()">▶ 遊戲開始</button>
+        </div>
+
+        <div class="instruction" id="top-instruction">請注視復活蛋，看看誰會跳出來</div>
+
+        <div id="central-chick-overlay">
+            <img src="chick.jpg" alt="復活節小雞">
+        </div>
+
+        <div id="egg-1" class="egg-wrapper" onmouseenter="startGaze(this)" onmouseleave="stopGaze(this)">
+            <div class="egg-inner-shadow"></div>
+            <div class="egg egg-top"><div class="pattern"></div></div>
+            <div class="egg egg-bottom"><div class="pattern"></div></div>
+        </div>
+
+        <div id="egg-2-track">
+            <div id="egg-2" class="egg-wrapper" onmouseenter="startGaze(this)" onmouseleave="stopGaze(this)">
+                <div class="egg-inner-shadow"></div>
+                <div class="egg egg-top"><div class="pattern"></div></div>
+                <div class="egg egg-bottom"><div class="pattern"></div></div>
+            </div>
+        </div>
+
+        <div id="egg-3" class="egg-wrapper" onmouseenter="startGaze(this)" onmouseleave="stopGaze(this)">
+            <div class="egg-inner-shadow"></div>
+            <div class="egg egg-top"><div class="pattern"></div></div>
+            <div class="egg egg-bottom"><div class="pattern"></div></div>
+        </div>
+    </div>
+
+    <script>
+        // === 變數設定 ===
+        let currentMode = 'game1';
+        let currentBg = 'grass';
+        let currentSize = 'normal';
+        let currentSpeed = 'normal';
+        let dwellTime = 2000; 
+        let gazeTimer = null;
+        let rewardTimer = null; 
+        let isRewardActive = false; 
+        let speechFallbackTimer = null; 
+        
+        const synth = window.speechSynthesis;
+        const chickSound = new Audio('chick.mp3');
+        chickSound.load();
+
+        // ★ 新增：背景輕音樂 ★
+        const bgmSound = new Audio('bgm.mp3');
+        bgmSound.loop = true;  // 設定重複播放
+        bgmSound.volume = 0.3; // 音量調為 30%，避免蓋過語音提示
+
+        const centralChick = document.getElementById('central-chick-overlay');
+        const gameScreen = document.getElementById('game-screen');
+        const menuScreen = document.getElementById('menu-screen');
+        const readyOverlay = document.getElementById('ready-overlay');
+        const inGameStartBtn = document.getElementById('in-game-start-btn');
+        const allEggs = document.querySelectorAll('.egg-wrapper');
+        const egg2Track = document.getElementById('egg-2-track');
+        const topInstruction = document.getElementById('top-instruction');
+
+        // ★ 新增：8種色彩資料庫 (粉紅, 天藍, 暖黃, 草綠, 淺紫, 亮橘, 湖水綠, 蜜桃紅) ★
+        const colorPalette = ['#F06292', '#29B6F6', '#FFCA28', '#66BB6A', '#AB47BC', '#FFA726', '#4DB6AC', '#FF8A65'];
+
+        // === 選單操作 ===
+        function selectMode(modeType, btn) {
+            currentMode = modeType;
+            btn.parentElement.querySelectorAll('.btn-option').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        }
+
+        function selectBg(bgType, btn) {
+            currentBg = bgType;
+            btn.parentElement.querySelectorAll('.btn-option').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        }
+
+        function selectSize(sizeType, btn) {
+            currentSize = sizeType;
+            btn.parentElement.querySelectorAll('.btn-option').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        }
+
+        function selectSpeed(speedType, btn) {
+            currentSpeed = speedType;
+            btn.parentElement.querySelectorAll('.btn-option').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+        }
+
+        // ★ 新增：隨機分配顏色功能 ★
+        function randomizeEggColors() {
+            // 打亂顏色陣列
+            let shuffledColors = [...colorPalette].sort(() => 0.5 - Math.random());
+            
+            allEggs.forEach((egg, index) => {
+                let color = shuffledColors[index % shuffledColors.length];
+                egg.querySelector('.egg-top').style.backgroundColor = color;
+                egg.querySelector('.egg-bottom').style.backgroundColor = color;
+            });
+        }
+
+        function startGame() {
+            const inputValue = document.getElementById('dwell-time-input').value;
+            dwellTime = parseFloat(inputValue) * 1000;
+            if (isNaN(dwellTime) || dwellTime < 500) dwellTime = 500; 
+
+            gameScreen.className = currentBg === 'black' ? 'bg-black' : 'bg-grass';
+
+            const root = document.documentElement;
+            if (currentSize === 'small') root.style.setProperty('--scale-factor', '0.6');
+            else if (currentSize === 'large') root.style.setProperty('--scale-factor', '1.4');
+            else root.style.setProperty('--scale-factor', '1');
+
+            if (currentSpeed === 'slow') {
+                root.style.setProperty('--anim-speed', '1.5s');
+                root.style.setProperty('--pursuit-speed', '20s'); 
+            } else if (currentSpeed === 'fast') {
+                root.style.setProperty('--anim-speed', '0.2s');
+                root.style.setProperty('--pursuit-speed', '8s');
+            } else {
+                root.style.setProperty('--anim-speed', '0.6s');
+                root.style.setProperty('--pursuit-speed', '14s');
+            }
+
+            // 每次開始遊戲前，隨機更換復活蛋顏色
+            randomizeEggColors();
+
+            let promptText = "";
+            if (currentMode === 'game1') {
+                document.getElementById('egg-1').style.display = 'block';
+                document.getElementById('egg-3').style.display = 'block';
+                egg2Track.classList.remove('moving-track');
+                egg2Track.style.top = '50%';
+                egg2Track.style.left = '50%';
+                promptText = "請注視復活蛋，看看誰會跳出來";
+            } else if (currentMode === 'game2') {
+                document.getElementById('egg-1').style.display = 'none';
+                document.getElementById('egg-3').style.display = 'none';
+                promptText = "請追蹤移動嘅復活蛋，看看誰會跳出來";
+            }
+
+            topInstruction.innerText = promptText;
+
+            menuScreen.style.display = 'none';
+            gameScreen.style.display = 'block';
+            readyOverlay.style.display = 'flex';
+            inGameStartBtn.style.display = 'none'; 
+
+            speakAndShowButton(promptText);
+        }
+
+        function speakAndShowButton(text) {
+            synth.cancel(); 
+            
+            if (speechFallbackTimer) clearTimeout(speechFallbackTimer);
+            speechFallbackTimer = setTimeout(() => {
+                inGameStartBtn.style.display = 'block';
+            }, 4000);
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-HK'; 
+            utterance.rate = 0.8;
+            utterance.pitch = 1.1;
+
+            utterance.onend = function() {
+                if (speechFallbackTimer) clearTimeout(speechFallbackTimer);
+                inGameStartBtn.style.display = 'block';
+            };
+
+            synth.speak(utterance);
+        }
+
+        function beginGameplay() {
+            readyOverlay.style.display = 'none';
+            
+            // ★ 新增：按下開始後，開始播放輕音樂 ★
+            bgmSound.play().catch(e => console.log("音樂播放受限或未準備好"));
+
+            if (currentMode === 'game2') {
+                egg2Track.classList.add('moving-track');
+            }
+        }
+
+        function backToMenu() {
+            if (gazeTimer) { clearTimeout(gazeTimer); gazeTimer = null; }
+            if (rewardTimer) { clearTimeout(rewardTimer); rewardTimer = null; }
+            if (speechFallbackTimer) clearTimeout(speechFallbackTimer);
+
+            synth.cancel(); 
+            chickSound.pause();
+            chickSound.currentTime = 0;
+
+            // ★ 新增：返回選單時停止播放輕音樂 ★
+            bgmSound.pause();
+            bgmSound.currentTime = 0;
+
+            isRewardActive = false;
+            centralChick.classList.remove('active');
+            centralChick.style.display = 'none';
+            
+            egg2Track.classList.remove('moving-track');
+            egg2Track.style.top = '50%';
+            egg2Track.style.left = '50%';
+
+            allEggs.forEach(egg => {
+                egg.classList.remove('open');
+                egg.classList.remove('locked');
+            });
+
+            gameScreen.style.display = 'none';
+            menuScreen.style.display = 'flex'; 
+        }
+
+        function startGaze(eggElement) {
+            if (readyOverlay.style.display !== 'none') return;
+            if (isRewardActive || eggElement.classList.contains('open')) return;
+            gazeTimer = setTimeout(() => { triggerSuccess(eggElement); }, dwellTime);
+        }
+
+        function stopGaze(eggElement) {
+            if (gazeTimer) { clearTimeout(gazeTimer); gazeTimer = null; }
+            if (!isRewardActive) resetVisuals(eggElement);
+        }
+
+        function triggerSuccess(eggElement) {
+            if (isRewardActive) return; 
+            isRewardActive = true;      
+            gazeTimer = null;
+            
+            chickSound.currentTime = 0;
+            chickSound.play().catch(e => console.log("音效未準備好"));
+
+            if (currentMode === 'game2') {
+                egg2Track.classList.remove('moving-track');
+                egg2Track.style.top = '50%';
+                egg2Track.style.left = '50%';
+            }
+            
+            eggElement.classList.add('open');
+            centralChick.style.display = 'block';
+            allEggs.forEach(egg => egg.classList.add('locked'));
+
+            setTimeout(() => { centralChick.classList.add('active'); }, 10);
+            rewardTimer = setTimeout(() => { resetGameFull(eggElement); }, 8000); 
+        }
+
+        function resetGameFull(eggElement) {
+            rewardTimer = null;
+            chickSound.pause(); chickSound.currentTime = 0;
+            centralChick.classList.remove('active');
+            eggElement.classList.remove('open');
+            allEggs.forEach(egg => egg.classList.remove('locked'));
+            
+            const speedMs = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--anim-speed')) * 1000;
+            setTimeout(() => { 
+                centralChick.style.display = 'none'; 
+                if (currentMode === 'game2' && menuScreen.style.display === 'none') {
+                    egg2Track.classList.add('moving-track');
+                }
+            }, speedMs || 500);
+
+            isRewardActive = false;
+        }
+
+        function resetVisuals(eggElement) { eggElement.classList.remove('open'); }
+    </script>
+</body>
+</html>
